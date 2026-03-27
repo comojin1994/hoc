@@ -1,718 +1,454 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HOC (Higher Order Component) — 발표자료</title>
-  <style>
-    /* ── Design Tokens ── */
-    :root {
-      --color-primary:    #1a1a2e;
-      --color-accent:     #e94560;
-      --color-bg:         #ffffff;
-      --color-text:       #333333;
-      --color-muted:      #f5f5f5;
-      --color-border:     #dddddd;
-      --color-code-bg:    #f0f4ff;
-      --color-code-text:  #2d3a8c;
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HOC 34기 회고 — 방향성을 찾은 이야기</title>
+<style>
+  :root {
+    --primary: #1a1a2e;
+    --accent: #e94560;
+    --bg: #ffffff;
+    --text: #333333;
+    --muted: #f5f5f5;
+    --light: #888888;
+    --border: #dddddd;
+  }
 
-      --font-stack: "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic",
-                    -apple-system, BlinkMacSystemFont, sans-serif;
-      --font-mono:  "SF Mono", "Consolas", "Fira Code", monospace;
+  * { margin: 0; padding: 0; box-sizing: border-box; }
 
-      --fs-title:  2.6rem;
-      --fs-h2:     1.9rem;
-      --fs-h3:     1.4rem;
-      --fs-body:   1.15rem;
-      --fs-small:  0.9rem;
-      --fs-code:   1.0rem;
+  body {
+    font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+    background: #1a1a1a;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+  }
 
-      --radius:    12px;
-      --gap:       24px;
-    }
+  #deck {
+    position: relative;
+    width: min(100vw, calc(100vh * 16 / 9));
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+  }
 
-    /* ── Reset ── */
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  .slide {
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+    padding: 64px 80px;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    color: var(--text);
+  }
+  .slide.active { display: flex; }
 
-    body {
-      font-family: var(--font-stack);
-      background: #222;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      overflow: hidden;
-    }
+  /* ── Title Slide ── */
+  .slide--title {
+    background: var(--primary);
+    color: #fff;
+    align-items: flex-start;
+    gap: 20px;
+  }
+  .slide--title .tag {
+    font-size: 0.85rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .slide--title h1 {
+    font-size: 2.8rem;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+  .slide--title .sub {
+    font-size: 1.25rem;
+    opacity: 0.65;
+  }
+  .slide--title .author-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 40px;
+    padding-top: 28px;
+    border-top: 1px solid rgba(255,255,255,0.15);
+  }
+  .avatar-ph {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    border: 2px dashed rgba(255,255,255,0.4);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.65rem; color: rgba(255,255,255,0.4);
+    text-align: center; line-height: 1.2; flex-shrink: 0;
+  }
+  .author-info { font-size: 0.85rem; opacity: 0.7; }
+  .author-info strong { display: block; font-size: 1rem; opacity: 1; margin-bottom: 2px; }
 
-    /* ── Presentation Wrapper ── */
-    #presentation {
-      position: relative;
-      width: min(100vw, calc(100vh * 16 / 9));
-      aspect-ratio: 16 / 9;
-    }
+  /* ── Section header ── */
+  .sh {
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 32px;
+  }
+  .sh .bar {
+    width: 5px; height: 36px;
+    background: var(--accent); border-radius: 4px; flex-shrink: 0;
+  }
+  .sh h2 {
+    font-size: 1.85rem; color: var(--primary); font-weight: 800;
+  }
 
-    /* ── Slide ── */
-    .slide {
-      position: absolute;
-      inset: 0;
-      background: var(--color-bg);
-      display: none;
-      flex-direction: column;
-      padding: 56px 72px;
-      color: var(--color-text);
-      overflow: hidden;
-    }
-    .slide.active { display: flex; }
+  /* ── Layout ── */
+  .cols { display: grid; gap: 28px; flex: 1; }
+  .cols-2 { grid-template-columns: 1fr 1fr; }
+  .cols-3 { grid-template-columns: 1fr 1fr 1fr; }
 
-    /* ── Slide: Title ── */
-    .slide--title {
-      background: var(--color-primary);
-      color: #fff;
-      align-items: flex-start;
-      justify-content: center;
-      gap: 20px;
-    }
-    .slide--title .tag {
-      font-size: var(--fs-small);
-      letter-spacing: 0.15em;
-      text-transform: uppercase;
-      color: var(--color-accent);
-      font-weight: 700;
-    }
-    .slide--title h1 {
-      font-size: var(--fs-title);
-      line-height: 1.2;
-      font-weight: 800;
-    }
-    .slide--title .sub {
-      font-size: var(--fs-h3);
-      opacity: 0.75;
-      font-weight: 400;
-      margin-top: 4px;
-    }
-    .slide--title .author-row {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      margin-top: 40px;
-      padding-top: 32px;
-      border-top: 1px solid rgba(255,255,255,0.15);
-    }
-    .slide--title .avatar-placeholder {
-      width: 56px;
-      height: 56px;
-      border-radius: 50%;
-      border: 2px dashed rgba(255,255,255,0.4);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.7rem;
-      color: rgba(255,255,255,0.4);
-      text-align: center;
-      line-height: 1.2;
-      flex-shrink: 0;
-    }
-    .slide--title .author-info { font-size: var(--fs-small); opacity: 0.7; }
-    .slide--title .author-info strong { display: block; font-size: 1rem; opacity: 1; margin-bottom: 2px; }
+  /* ── Card ── */
+  .card {
+    background: var(--muted); border-radius: 12px;
+    padding: 24px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .card.dark { background: var(--primary); color: #fff; }
+  .card h3 { font-size: 1.2rem; font-weight: 700; color: var(--primary); }
+  .card.dark h3 { color: #fff; }
+  .card p, .card li { font-size: 1.05rem; line-height: 1.6; }
 
-    /* ── Section Header Bar ── */
-    .slide-header {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      margin-bottom: 36px;
-    }
-    .slide-header .accent-bar {
-      width: 5px;
-      height: 36px;
-      background: var(--color-accent);
-      border-radius: 4px;
-      flex-shrink: 0;
-    }
-    .slide-header h2 {
-      font-size: var(--fs-h2);
-      color: var(--color-primary);
-      font-weight: 800;
-    }
+  /* ── Bullet list ── */
+  .bl { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+  .bl li {
+    font-size: 1.1rem; line-height: 1.55;
+    padding-left: 22px; position: relative;
+  }
+  .bl li::before {
+    content: ''; position: absolute; left: 0; top: 0.5em;
+    width: 8px; height: 8px; background: var(--accent); border-radius: 50%;
+  }
+  .bl li strong { color: var(--primary); }
 
-    /* ── Two-column layout ── */
-    .cols {
-      display: grid;
-      gap: var(--gap);
-      flex: 1;
-    }
-    .cols-2    { grid-template-columns: 1fr 1fr; }
-    .cols-3    { grid-template-columns: 1fr 1fr 1fr; }
-    .cols-1-2  { grid-template-columns: 1fr 2fr; }
-    .cols-2-1  { grid-template-columns: 2fr 1fr; }
+  /* ── Quote ── */
+  .quote {
+    background: var(--muted);
+    border-left: 4px solid var(--accent);
+    padding: 24px 32px;
+    border-radius: 0 12px 12px 0;
+  }
+  .quote p {
+    font-size: 1.35rem; font-weight: 600;
+    color: var(--primary); line-height: 1.55;
+  }
+  .quote .src {
+    font-size: 0.9rem; color: var(--light);
+    margin-top: 10px; font-weight: 400;
+  }
 
-    /* ── Card ── */
-    .card {
-      background: var(--color-muted);
-      border-radius: var(--radius);
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .card.accent {
-      background: var(--color-primary);
-      color: #fff;
-    }
-    .card h3 {
-      font-size: var(--fs-h3);
-      font-weight: 700;
-      color: var(--color-primary);
-    }
-    .card.accent h3 { color: #fff; }
-    .card p, .card li { font-size: var(--fs-body); line-height: 1.6; }
+  /* ── Highlight ── */
+  .hi { color: var(--accent); font-weight: 700; }
 
-    /* ── Bullet list ── */
-    .bullet-list {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      flex: 1;
-    }
-    .bullet-list li {
-      font-size: var(--fs-body);
-      line-height: 1.5;
-      padding-left: 24px;
-      position: relative;
-    }
-    .bullet-list li::before {
-      content: "";
-      position: absolute;
-      left: 0;
-      top: 0.55em;
-      width: 8px;
-      height: 8px;
-      background: var(--color-accent);
-      border-radius: 50%;
-    }
-    .bullet-list li strong { color: var(--color-primary); }
+  /* ── Image placeholder ── */
+  .img-ph {
+    border: 2px dashed var(--border); border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 8px;
+    color: #aaa; font-size: 0.85rem; text-align: center;
+    padding: 16px; background: #fafafa; min-height: 180px;
+  }
+  .img-ph .ico { font-size: 2rem; opacity: 0.4; }
+  .img-ph .lbl { font-weight: 600; color: #999; }
 
-    /* ── Code block ── */
-    .code-block {
-      background: var(--color-code-bg);
-      border-radius: var(--radius);
-      padding: 20px 24px;
-      font-family: var(--font-mono);
-      font-size: var(--fs-code);
-      color: var(--color-code-text);
-      line-height: 1.7;
-      white-space: pre;
-      overflow: auto;
-      border-left: 4px solid var(--color-accent);
-      flex: 1;
-    }
-    .code-comment { color: #888; }
-    .code-keyword { color: #c678dd; }
-    .code-fn      { color: #61afef; }
-    .code-str     { color: #98c379; }
+  /* ── Timeline ── */
+  .tl { display: flex; flex-direction: column; gap: 18px; }
+  .tl-item { display: flex; gap: 16px; align-items: flex-start; }
+  .tl-dot {
+    width: 12px; height: 12px; border-radius: 50%;
+    background: var(--accent); margin-top: 5px; flex-shrink: 0;
+  }
+  .tl-dot.muted { background: #ccc; }
+  .tl-content { flex: 1; }
+  .tl-content strong { display: block; font-size: 1.05rem; color: var(--primary); margin-bottom: 2px; }
+  .tl-content span { font-size: 0.92rem; color: var(--light); }
 
-    /* ── Image Placeholder ── */
-    .img-placeholder {
-      border: 2px dashed var(--color-border);
-      border-radius: var(--radius);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      color: #aaa;
-      font-size: var(--fs-small);
-      text-align: center;
-      padding: 16px;
-      background: #fafafa;
-    }
-    .img-placeholder .icon { font-size: 2rem; }
-    .img-placeholder .label { font-weight: 600; color: #999; }
-    .img-placeholder .desc { font-size: 0.78rem; line-height: 1.4; }
+  /* ── Summary grid ── */
+  .sum-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 24px; flex: 1; }
+  .sum-item {
+    background: var(--muted); border-radius: 12px;
+    padding: 28px 24px; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  .sum-item .num { font-size: 2.4rem; font-weight: 900; color: var(--accent); line-height: 1; }
+  .sum-item h3 { font-size: 1.05rem; color: var(--primary); font-weight: 700; }
+  .sum-item p { font-size: 0.88rem; color: #555; line-height: 1.5; }
 
-    /* ── Highlight Box ── */
-    .highlight-box {
-      border-left: 4px solid var(--color-accent);
-      background: #fff5f7;
-      padding: 16px 20px;
-      border-radius: 0 var(--radius) var(--radius) 0;
-      font-size: var(--fs-body);
-      line-height: 1.6;
-    }
+  /* ── Highlight box ── */
+  .hbox {
+    border-left: 4px solid var(--accent);
+    background: #fff5f7; padding: 16px 20px;
+    border-radius: 0 12px 12px 0;
+    font-size: 1.05rem; line-height: 1.6;
+  }
 
-    /* ── Badge ── */
-    .badge {
-      display: inline-block;
-      background: var(--color-accent);
-      color: #fff;
-      font-size: 0.75rem;
-      font-weight: 700;
-      padding: 3px 10px;
-      border-radius: 999px;
-      vertical-align: middle;
-    }
-    .badge.blue {
-      background: #3b82f6;
-    }
+  /* ── Closing ── */
+  .slide--closing {
+    background: var(--primary); color: #fff;
+    align-items: center; text-align: center; gap: 20px;
+  }
+  .slide--closing h2 { font-size: 2.6rem; font-weight: 900; color: #fff; }
+  .slide--closing p { font-size: 1.2rem; opacity: 0.65; }
 
-    /* ── Slide: Summary ── */
-    .summary-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: var(--gap);
-      flex: 1;
-    }
-    .summary-item {
-      background: var(--color-muted);
-      border-radius: var(--radius);
-      padding: 28px 24px;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 12px;
-    }
-    .summary-item .num {
-      font-size: 2.5rem;
-      font-weight: 900;
-      color: var(--color-accent);
-      line-height: 1;
-    }
-    .summary-item h3 { font-size: 1.05rem; color: var(--color-primary); font-weight: 700; }
-    .summary-item p  { font-size: 0.88rem; color: #555; line-height: 1.5; }
-
-    /* ── Slide: Closing ── */
-    .slide--closing {
-      background: var(--color-primary);
-      color: #fff;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      gap: 20px;
-    }
-    .slide--closing h2 { font-size: var(--fs-title); font-weight: 900; }
-    .slide--closing p  { font-size: var(--fs-h3); opacity: 0.7; }
-    .slide--closing .accent { color: var(--color-accent); }
-
-    /* ── Navigation ── */
-    #nav {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 32px;
-      padding: 14px;
-      background: rgba(0,0,0,0.6);
-      width: 100%;
-    }
-    #nav button {
-      background: rgba(255,255,255,0.15);
-      border: 1px solid rgba(255,255,255,0.25);
-      color: #fff;
-      padding: 8px 20px;
-      border-radius: 999px;
-      cursor: pointer;
-      font-size: 0.85rem;
-      transition: background 0.15s;
-    }
-    #nav button:hover { background: rgba(255,255,255,0.28); }
-    #nav button:disabled { opacity: 0.3; cursor: default; }
-
-    #dots {
-      display: flex;
-      gap: 8px;
-    }
-    .dot {
-      width: 8px; height: 8px;
-      border-radius: 50%;
-      background: rgba(255,255,255,0.3);
-      cursor: pointer;
-      transition: background 0.2s, transform 0.2s;
-    }
-    .dot.active {
-      background: var(--color-accent);
-      transform: scale(1.35);
-    }
-
-    #slide-counter {
-      color: rgba(255,255,255,0.5);
-      font-size: 0.8rem;
-      min-width: 60px;
-      text-align: center;
-    }
-
-    /* ── Divider ── */
-    .divider {
-      height: 1px;
-      background: var(--color-border);
-      margin: 8px 0;
-    }
-
-    /* ── Vertical center helper ── */
-    .vcenter { display: flex; flex-direction: column; justify-content: center; }
-
-    /* ── Spacing helpers ── */
-    .mt-auto { margin-top: auto; }
-    .gap-sm   { gap: 12px; }
-    .gap-lg   { gap: 32px; }
-  </style>
+  /* ── Navigation ── */
+  #nav {
+    display: flex; align-items: center; justify-content: center;
+    gap: 28px; padding: 12px; background: rgba(0,0,0,0.6); width: 100%;
+  }
+  #nav button {
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.25);
+    color: #fff; padding: 7px 18px; border-radius: 999px;
+    cursor: pointer; font-size: 0.82rem; transition: background 0.15s;
+  }
+  #nav button:hover { background: rgba(255,255,255,0.28); }
+  #nav button:disabled { opacity: 0.3; cursor: default; }
+  #dots { display: flex; gap: 7px; }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: rgba(255,255,255,0.3); cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+  }
+  .dot.active { background: var(--accent); transform: scale(1.35); }
+  #cnt { color: rgba(255,255,255,0.5); font-size: 0.8rem; min-width: 55px; text-align: center; }
+</style>
 </head>
 <body>
 
-<div id="presentation">
+<div id="deck">
 
-  <!-- ══════════════════════════════
-       Slide 1: Title
-  ══════════════════════════════ -->
-  <section class="slide slide--title active" data-slide="1">
-    <span class="tag">React Design Pattern</span>
-    <h1>HOC<br />(Higher Order Component)</h1>
-    <p class="sub">컴포넌트 재사용성을 높이는 고급 패턴</p>
-
+  <!-- ═══ Slide 1: Title ═══ -->
+  <section class="slide slide--title active" data-slide="0">
+    <span class="tag">HOC 34기 회고</span>
+    <h1>방향성을 찾은 이야기</h1>
+    <p class="sub">6년의 여정, 그리고 첫 발걸음</p>
     <div class="author-row">
-      <div class="avatar-placeholder">
-        프로필<br/>사진
-      </div>
+      <div class="avatar-ph">프로필<br/>사진</div>
       <div class="author-info">
-        <strong>comojin1994</strong>
-        2026 · React 발표
+        <strong>comojin (Noah)</strong>
+        HighOutputClub 34기 · 2025
       </div>
     </div>
-
-    <!-- 📷 IMAGE NEEDED: 발표자 프로필 사진 (선택) -->
+    <!-- 📷 필요 사진: 프로필 사진 (선택) -->
   </section>
 
-  <!-- ══════════════════════════════
-       Slide 2: HOC란?
-  ══════════════════════════════ -->
+  <!-- ═══ Slide 2: 배경 ═══ -->
+  <section class="slide" data-slide="1">
+    <div class="sh"><div class="bar"></div><h2>나만의 서비스를 만들겠다고 한지 6년</h2></div>
+    <div class="cols cols-2">
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <ul class="bl">
+          <li>창업을 시도하는 개발자의 <span class="hi">'개발만 하기 병'</span></li>
+          <li>2025년, 드디어 <strong>"어떻게 팔지?"</strong>를 고민하기 시작</li>
+          <li>유튜브·인프런 강의로 공부 — 하지만 자신감 대신 <span class="hi">조급한 마음</span>만 커져감</li>
+        </ul>
+        <div class="hbox">
+          "남들은 금방 되는것 같은데 왜 나는 안되지?"<br/>
+          "재능이 없는건가?" "포기해야하나?"
+        </div>
+      </div>
+      <div class="img-ph">
+        <span class="ico">🖼️</span>
+        <span class="lbl">사이드프로젝트 / 작업 환경 사진</span>
+        <span style="font-size:0.75rem;">(코딩 화면, 작업 공간 등)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Slide 3: HOC 지원 & 목표 ═══ -->
   <section class="slide" data-slide="2">
-    <div class="slide-header">
-      <div class="accent-bar"></div>
-      <h2>HOC(Higher Order Component)란?</h2>
-    </div>
-
-    <div class="cols cols-2-1" style="flex:1; gap: var(--gap);">
-      <div class="vcenter" style="gap: 20px; display:flex; flex-direction:column;">
-        <div class="highlight-box">
-          <strong>컴포넌트를 받아 새로운 컴포넌트를 반환하는 함수</strong>
+    <div class="sh"><div class="bar"></div><h2>HOC 34기, 마지막 기수에 지원하다</h2></div>
+    <div style="display:flex;flex-direction:column;gap:24px;flex:1;justify-content:center;">
+      <ul class="bl">
+        <li>팀원이자 여자친구 마야가 추천해준 <strong>HighOutputClub</strong></li>
+        <li>마지막 기수 모집 소식 → <span class="hi">바로 지원</span></li>
+        <li>얻고 싶었던 것은 단 한가지: <strong style="font-size:1.2rem;">'방향성'</strong></li>
+      </ul>
+      <div class="cols cols-2" style="gap:20px;">
+        <div class="card">
+          <h3>🎯 정성적 목표</h3>
+          <p><strong>방향성 찾기</strong></p>
+          <p style="font-size:0.92rem;color:var(--light);">"방향성만 찾으면 그냥 그대로 나아가는건 자신이 있다"</p>
+          <p style="font-size:0.95rem;">유일한 장점 = <span class="hi">그냥 꾸준히 하기</span></p>
         </div>
-        <ul class="bullet-list">
-          <li>React에서 <strong>컴포넌트 로직을 재사용</strong>하기 위한 고급 패턴</li>
-          <li><strong>순수 함수(Pure Function)</strong>처럼 동작 — 입력 컴포넌트를 변경하지 않음</li>
-          <li>JavaScript의 <strong>고차 함수(Higher Order Function)</strong> 개념을 컴포넌트에 적용</li>
-          <li>React 공식 문서에서 권장하는 <strong>컴포지션 패턴</strong></li>
-        </ul>
-
-        <div class="code-block"><span class="code-comment">// 기본 형태</span>
-<span class="code-keyword">const</span> <span class="code-fn">withSomething</span> = (WrappedComponent) => {
-  <span class="code-keyword">return</span> (props) => {
-    <span class="code-keyword">return</span> &lt;WrappedComponent {...props} /&gt;;
-  };
-};</div>
-      </div>
-
-      <!-- 📷 IMAGE NEEDED: HOC 개념 다이어그램 또는 함수→컴포넌트 변환 도식 -->
-      <div class="img-placeholder">
-        <span class="icon">🖼️</span>
-        <span class="label">개념 다이어그램</span>
-        <span class="desc">컴포넌트 IN → HOC → 강화된 컴포넌트 OUT을 나타내는 도식</span>
+        <div class="card">
+          <h3>📊 정량적 목표</h3>
+          <p><strong>서비스 전환 10명</strong></p>
+          <p style="font-size:0.92rem;color:var(--light);">재테크 관리 도구 '핀튠'으로 활동</p>
+          <p style="font-size:0.95rem;">3년 안에 100개 마이크로 서비스 런칭<br/><span style="color:var(--light);">— '아이디어 불패의 법칙' 프리토타이핑</span></p>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- ══════════════════════════════
-       Slide 3: 왜 HOC를 사용하나?
-  ══════════════════════════════ -->
+  <!-- ═══ Slide 4: 방향성 발견 ═══ -->
   <section class="slide" data-slide="3">
-    <div class="slide-header">
-      <div class="accent-bar"></div>
-      <h2>왜 HOC를 사용하나?</h2>
-    </div>
-
-    <div class="cols cols-3" style="flex:1;">
-      <div class="card">
-        <h3>🔁 코드 재사용</h3>
-        <p>여러 컴포넌트에서 반복되는 로직(인증 체크, 로딩 처리 등)을 <strong>한 곳에서 관리</strong></p>
-        <div class="divider"></div>
-        <p style="font-size:0.85rem; color:#777;">중복 코드 제거 → 유지보수 비용 감소</p>
+    <div class="sh"><div class="bar"></div><h2>첫 주 만에 찾은 방향성</h2></div>
+    <div style="display:flex;flex-direction:column;gap:24px;flex:1;justify-content:center;">
+      <div class="quote">
+        <p>"타겟을 뾰족하게 잡고,<br/>그 타겟을 설득하기 위해 끊임없이<br/>다양한 방법으로 시도해 보는 것"</p>
+        <div class="src">— 연구와 비교해서 생각해보니 간단했다</div>
       </div>
-
-      <div class="card">
-        <h3>🧩 관심사 분리</h3>
-        <p>UI 컴포넌트는 <strong>화면 표시에만 집중</strong><br/>비즈니스 로직은 HOC에서 처리</p>
-        <div class="divider"></div>
-        <p style="font-size:0.85rem; color:#777;">단일 책임 원칙(SRP) 준수</p>
-      </div>
-
-      <div class="card">
-        <h3>🔗 컴포지션</h3>
-        <p>여러 HOC를 <strong>체이닝</strong>하여 다양한 기능 조합 가능</p>
-        <div class="divider"></div>
-        <div class="code-block" style="font-size:0.82rem; padding:12px 14px;">compose(
-  withAuth,
-  withLogging,
-  withTheme
-)(MyComponent)</div>
+      <div class="cols cols-2" style="gap:20px;">
+        <div class="card">
+          <h3>🔬 연구와의 비교</h3>
+          <p>어떤 연구도 첫 실험에 성공을 기대하지 않는다.<br/>콘텐츠 제작도 <span class="hi">동일하게 생각해야 했다.</span></p>
+        </div>
+        <div class="card dark">
+          <h3>💡 조급함의 원인</h3>
+          <p>"처음부터 터져야 잘하는 것"이라는 잘못된 생각<br/>→ 실험적 태도로 전환하니 <span style="color:var(--accent);">마음이 편해졌다</span></p>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- ══════════════════════════════
-       Slide 4: HOC 구현 예시
-  ══════════════════════════════ -->
+  <!-- ═══ Slide 5: 방향성을 찾은 이후 ═══ -->
   <section class="slide" data-slide="4">
-    <div class="slide-header">
-      <div class="accent-bar"></div>
-      <h2>HOC 구현 예시 — 인증(Auth) HOC</h2>
-    </div>
-
-    <div class="cols cols-2" style="flex:1;">
-      <div style="display:flex; flex-direction:column; gap:12px;">
-        <p style="font-size:var(--fs-small); font-weight:700; color:#888; text-transform:uppercase; letter-spacing:0.08em;">HOC 정의</p>
-        <div class="code-block" style="flex:1;"><span class="code-keyword">const</span> <span class="code-fn">withAuth</span> = (WrappedComponent) => {
-  <span class="code-keyword">return</span> ({ isLoggedIn, ...props }) => {
-    <span class="code-comment">// 로그인 여부 검사</span>
-    <span class="code-keyword">if</span> (!isLoggedIn) {
-      <span class="code-keyword">return</span> &lt;Redirect to=<span class="code-str">"/login"</span> /&gt;;
-    }
-
-    <span class="code-comment">// 인증된 경우 원본 컴포넌트 렌더</span>
-    <span class="code-keyword">return</span> &lt;WrappedComponent {...props} /&gt;;
-  };
-};
-
-<span class="code-comment">// 사용</span>
-<span class="code-keyword">const</span> ProtectedPage = <span class="code-fn">withAuth</span>(MyPage);</div>
-      </div>
-
-      <div style="display:flex; flex-direction:column; gap:12px;">
-        <p style="font-size:var(--fs-small); font-weight:700; color:#888; text-transform:uppercase; letter-spacing:0.08em;">실제 활용 사례</p>
-        <ul class="bullet-list" style="flex:0;">
-          <li><strong>withAuth</strong> — 인증되지 않은 사용자 리다이렉트</li>
-          <li><strong>withLoading</strong> — 데이터 로딩 중 스피너 표시</li>
-          <li><strong>withLogger</strong> — 컴포넌트 생명주기 로깅</li>
-          <li><strong>withTheme</strong> — 테마 값 주입</li>
-        </ul>
-
-        <!-- 📷 IMAGE NEEDED: 실제 코드 스크린샷 또는 동작 화면 gif -->
-        <div class="img-placeholder" style="flex:1;">
-          <span class="icon">🖼️</span>
-          <span class="label">동작 화면</span>
-          <span class="desc">withAuth HOC 적용 전/후 비교 스크린샷 또는 리다이렉트 흐름 GIF</span>
+    <div class="sh"><div class="bar"></div><h2>방향성을 찾은 이후</h2></div>
+    <div class="cols cols-2">
+      <div class="tl">
+        <div class="tl-item">
+          <div class="tl-dot"></div>
+          <div class="tl-content">
+            <strong>정량적 목표 달성</strong>
+            <span>HOC 활동 첫 주 만에 서비스 전환 10명 달성</span>
+          </div>
         </div>
+        <div class="tl-item">
+          <div class="tl-dot"></div>
+          <div class="tl-content">
+            <strong>아이템 전환</strong>
+            <span>핀튠 → <span class="hi">oh-my-agents</span> (제대로 몰입하고 싶은 아이템 발견)</span>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-dot"></div>
+          <div class="tl-content">
+            <strong>다양한 콘텐츠 실험</strong>
+            <span>지속 가능한 형태를 찾기 위한 포맷 탐색</span>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-dot"></div>
+          <div class="tl-content">
+            <strong>마음의 변화</strong>
+            <span>조급함 → <span class="hi">여유</span>. 메시지가 아직 불명확해도 괜찮다</span>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-dot muted"></div>
+          <div class="tl-content">
+            <strong style="color:var(--light);">다음 스텝</strong>
+            <span>멈춰서 새 아이템을 한 문장으로 정리하기</span>
+          </div>
+        </div>
+      </div>
+      <div class="img-ph" style="min-height:260px;">
+        <span class="ico">🖼️</span>
+        <span class="lbl">HOC 활동 / 콘텐츠 제작 사진</span>
+        <span style="font-size:0.75rem;">(HOC 활동 중 사진, 팀원 사진,<br/>콘텐츠 스크린샷 등)</span>
       </div>
     </div>
   </section>
 
-  <!-- ══════════════════════════════
-       Slide 5: 주의사항 / 함정
-  ══════════════════════════════ -->
+  <!-- ═══ Slide 6: 핵심 정리 ═══ -->
   <section class="slide" data-slide="5">
-    <div class="slide-header">
-      <div class="accent-bar"></div>
-      <h2>HOC 사용 시 주의사항</h2>
-    </div>
-
-    <div class="cols cols-2" style="flex:1;">
-      <div style="display:flex; flex-direction:column; gap:16px;">
-        <div class="card" style="flex:0;">
-          <h3>⚠️ displayName 설정</h3>
-          <p>DevTools에서 컴포넌트를 식별하기 위해 <code style="background:var(--color-code-bg);padding:2px 6px;border-radius:4px;font-family:var(--font-mono);">displayName</code> 설정 필수</p>
-          <div class="code-block" style="font-size:0.88rem; padding:10px 14px;">WithAuth.displayName = `withAuth(<span class="code-str">${name}</span>)`;</div>
-        </div>
-
-        <div class="card" style="flex:0;">
-          <h3>⚠️ render() 내부에서 HOC 사용 금지</h3>
-          <p>렌더마다 새 컴포넌트가 생성되어 <strong>성능 저하</strong> 및 상태 초기화 발생</p>
-          <div class="code-block" style="font-size:0.88rem; padding:10px 14px;"><span class="code-comment">// ❌ 잘못된 예</span>
-render() {
-  <span class="code-keyword">const</span> Enhanced = withHOC(MyComp);
-}</div>
-        </div>
-      </div>
-
-      <div style="display:flex; flex-direction:column; gap:16px;">
-        <div class="card" style="flex:0;">
-          <h3>⚠️ props 전달 (Pass-through)</h3>
-          <p>HOC가 받은 props는 반드시 <strong>그대로 전달</strong>해야 투명하게 동작</p>
-          <div class="code-block" style="font-size:0.88rem; padding:10px 14px;"><span class="code-comment">// ✅ 올바른 예</span>
-&lt;WrappedComponent
-  {...ownProps}   <span class="code-comment">// 전달</span>
-  extraProp={value}
-/&gt;</div>
-        </div>
-
-        <div class="card accent" style="flex:1;">
-          <h3>💡 HOC vs Hooks</h3>
-          <p>React 16.8+ 에서는 <strong>Custom Hook</strong>이 HOC보다 더 간결한 경우 많음.<br/>HOC는 클래스 컴포넌트 지원이 필요하거나 JSX 래핑이 필요할 때 여전히 유효.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ══════════════════════════════
-       Slide 6: HOC vs 대안 비교
-  ══════════════════════════════ -->
-  <section class="slide" data-slide="6">
-    <div class="slide-header">
-      <div class="accent-bar"></div>
-      <h2>HOC vs 대안 패턴 비교</h2>
-    </div>
-
-    <div style="flex:1; display:flex; flex-direction:column; gap:16px; justify-content:center;">
-      <table style="width:100%; border-collapse:collapse; font-size:1.05rem;">
-        <thead>
-          <tr style="background:var(--color-primary); color:#fff;">
-            <th style="padding:14px 20px; text-align:left; border-radius:var(--radius) 0 0 0;">패턴</th>
-            <th style="padding:14px 20px; text-align:left;">재사용</th>
-            <th style="padding:14px 20px; text-align:left;">가독성</th>
-            <th style="padding:14px 20px; text-align:left;">클래스 지원</th>
-            <th style="padding:14px 20px; text-align:left; border-radius:0 var(--radius) 0 0;">권장 시점</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr style="background:#f9f9f9;">
-            <td style="padding:14px 20px; font-weight:700; color:var(--color-accent);">HOC</td>
-            <td style="padding:14px 20px;">⭐⭐⭐</td>
-            <td style="padding:14px 20px;">⭐⭐</td>
-            <td style="padding:14px 20px;">✅ 가능</td>
-            <td style="padding:14px 20px; font-size:0.9rem;">래핑/조합이 필요한 경우</td>
-          </tr>
-          <tr style="background:#fff;">
-            <td style="padding:14px 20px; font-weight:700; color:#3b82f6;">Custom Hook</td>
-            <td style="padding:14px 20px;">⭐⭐⭐</td>
-            <td style="padding:14px 20px;">⭐⭐⭐</td>
-            <td style="padding:14px 20px;">❌ 함수형 전용</td>
-            <td style="padding:14px 20px; font-size:0.9rem;">함수형 컴포넌트 (권장)</td>
-          </tr>
-          <tr style="background:#f9f9f9;">
-            <td style="padding:14px 20px; font-weight:700; color:#22c55e;">Render Props</td>
-            <td style="padding:14px 20px;">⭐⭐</td>
-            <td style="padding:14px 20px;">⭐⭐</td>
-            <td style="padding:14px 20px;">✅ 가능</td>
-            <td style="padding:14px 20px; font-size:0.9rem;">동적 렌더링 제어 필요 시</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <!-- 📷 IMAGE NEEDED: 세 패턴의 코드 비교 스크린샷 (선택) -->
-      <div class="highlight-box" style="margin-top:8px;">
-        <strong>핵심:</strong> 현대 React에서는 Custom Hook이 기본, HOC는 클래스 컴포넌트 호환 또는 JSX 레벨 래핑이 필요한 경우에 사용
-      </div>
-    </div>
-  </section>
-
-  <!-- ══════════════════════════════
-       Slide 7: Key Takeaways
-  ══════════════════════════════ -->
-  <section class="slide" data-slide="7">
-    <div class="slide-header">
-      <div class="accent-bar"></div>
-      <h2>Key Takeaways</h2>
-    </div>
-
-    <div class="summary-grid">
-      <div class="summary-item">
+    <div class="sh"><div class="bar"></div><h2>핵심 정리</h2></div>
+    <div class="sum-grid">
+      <div class="sum-item">
         <div class="num">01</div>
-        <h3>컴포넌트를 반환하는 함수</h3>
-        <p>HOC = 컴포넌트 → 컴포넌트 변환기. 원본을 변경하지 않는 순수한 변환.</p>
+        <h3>방향성이 무기다</h3>
+        <p>방향성이 있으면 꾸준함이 경쟁력이 된다.<br/>나아갈 길만 알면 된다.</p>
       </div>
-      <div class="summary-item">
+      <div class="sum-item">
         <div class="num">02</div>
-        <h3>로직 재사용의 핵심</h3>
-        <p>인증, 로딩, 로깅 등 공통 관심사를 한 곳에 모아 여러 컴포넌트에 적용.</p>
+        <h3>실험처럼 접근하라</h3>
+        <p>첫 시도에 성공할 필요 없다.<br/>타겟을 뾰족하게, 시도는 다양하게.</p>
       </div>
-      <div class="summary-item">
+      <div class="sum-item">
         <div class="num">03</div>
-        <h3>주의사항 준수</h3>
-        <p>displayName 설정, render 밖에서 선언, props 투명 전달 — 세 가지는 필수.</p>
+        <h3>조급함을 내려놓기</h3>
+        <p>연구도 첫 실험에 성공을 기대하지 않는다.<br/>콘텐츠도 마찬가지.</p>
       </div>
     </div>
-
-    <div class="highlight-box" style="margin-top: var(--gap);">
-      HOC는 React 생태계의 <strong>강력한 재사용 패턴</strong>. 상황에 따라 Custom Hook과 함께 선택적으로 활용하면 최적의 아키텍처를 만들 수 있다.
+    <div class="hbox" style="margin-top:24px;">
+      <strong>HOC에서 얻은 것:</strong> '방향성'이라는 단 하나의 답. 그리고 조급하지 않은 마음.
     </div>
   </section>
 
-  <!-- ══════════════════════════════
-       Slide 8: Closing
-  ══════════════════════════════ -->
-  <section class="slide slide--closing" data-slide="8">
-    <h2>감사합니다 <span class="accent">🙏</span></h2>
-    <p>Q &amp; A</p>
-    <div style="margin-top:40px; font-size:0.85rem; opacity:0.5;">
-      블로그 원문: blog.naver.com/comojin1994/224231365707
-    </div>
+  <!-- ═══ Slide 7: Closing ═══ -->
+  <section class="slide slide--closing" data-slide="6">
+    <h2 style="color:var(--accent);">"결국 해내는 사람들"</h2>
+    <p style="font-size:1.4rem;opacity:0.85;margin-top:8px;">
+      이제 방향성을 찾았으니까,<br/>나도 결국 해낼 거다.
+    </p>
+    <p style="margin-top:40px;font-size:1rem;opacity:0.4;">HOC 34기 끝!</p>
+    <p style="font-size:0.85rem;opacity:0.3;margin-top:20px;">감사합니다</p>
   </section>
 
-</div><!-- /#presentation -->
+</div>
 
 <!-- Navigation -->
 <nav id="nav">
-  <button id="btn-prev" disabled>← 이전</button>
+  <button id="bp" disabled>← 이전</button>
   <div id="dots"></div>
-  <button id="btn-next">다음 →</button>
-  <span id="slide-counter"></span>
+  <button id="bn">다음 →</button>
+  <span id="cnt"></span>
 </nav>
 
 <script>
-  (function () {
-    const slides = Array.from(document.querySelectorAll('.slide'));
-    const totalSlides = slides.length;
-    let current = 0;
+(function(){
+  const S=document.querySelectorAll('.slide'), N=S.length;
+  const D=document.getElementById('dots');
+  const bp=document.getElementById('bp'), bn=document.getElementById('bn');
+  const cnt=document.getElementById('cnt');
+  let c=0;
 
-    const dotsContainer = document.getElementById('dots');
-    const btnPrev = document.getElementById('btn-prev');
-    const btnNext = document.getElementById('btn-next');
-    const counter = document.getElementById('slide-counter');
+  S.forEach((_,i)=>{
+    const d=document.createElement('button');
+    d.className='dot'+(i===0?' active':'');
+    d.setAttribute('aria-label','슬라이드 '+(i+1));
+    d.addEventListener('click',()=>go(i));
+    D.appendChild(d);
+  });
 
-    // Build dots
-    slides.forEach((_, i) => {
-      const dot = document.createElement('button');
-      dot.className = 'dot' + (i === 0 ? ' active' : '');
-      dot.setAttribute('aria-label', `슬라이드 ${i + 1}`);
-      dot.addEventListener('click', () => goTo(i));
-      dotsContainer.appendChild(dot);
-    });
+  function go(n){
+    if(n<0||n>=N)return;
+    S[c].classList.remove('active');
+    D.children[c].classList.remove('active');
+    c=n;
+    S[c].classList.add('active');
+    D.children[c].classList.add('active');
+    bp.disabled=c===0; bn.disabled=c===N-1;
+    cnt.textContent=(c+1)+' / '+N;
+  }
 
-    function goTo(index) {
-      if (index < 0 || index >= totalSlides) return;
-      slides[current].classList.remove('active');
-      dotsContainer.children[current].classList.remove('active');
+  bp.addEventListener('click',()=>go(c-1));
+  bn.addEventListener('click',()=>go(c+1));
 
-      current = index;
-
-      slides[current].classList.add('active');
-      dotsContainer.children[current].classList.add('active');
-
-      btnPrev.disabled = current === 0;
-      btnNext.disabled = current === totalSlides - 1;
-      counter.textContent = `${current + 1} / ${totalSlides}`;
+  document.addEventListener('keydown',e=>{
+    if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();go(c+1);}
+    if(e.key==='ArrowLeft'){e.preventDefault();go(c-1);}
+    if(e.key==='Home')go(0);
+    if(e.key==='End')go(N-1);
+    if(e.key==='f'||e.key==='F11'){
+      e.preventDefault();
+      if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});
+      else document.exitFullscreen().catch(()=>{});
     }
+  });
 
-    btnPrev.addEventListener('click', () => goTo(current - 1));
-    btnNext.addEventListener('click', () => goTo(current + 1));
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight' || e.key === ' ')  goTo(current + 1);
-      if (e.key === 'ArrowLeft')                     goTo(current - 1);
-      if (e.key === 'Home')                          goTo(0);
-      if (e.key === 'End')                           goTo(totalSlides - 1);
-      if (e.key === 'F11') { e.preventDefault(); toggleFullscreen(); }
-    });
-
-    function toggleFullscreen() {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      } else {
-        document.exitFullscreen().catch(() => {});
-      }
-    }
-
-    // Init counter
-    goTo(0);
-  })();
+  go(0);
+})();
 </script>
+
 </body>
 </html>
