@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HOC 34기 회고 — 방향성을 찾아서</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    /* ===== Design Tokens ===== */
+    :root {
+      --bg-primary: #1a1a2e;
+      --bg-dark: #0f0f1a;
+      --text-primary: #ffffff;
+      --text-secondary: #cccccc;
+      --text-muted: #666666;
+      --accent: #ff6b35;
+      --accent-glow: rgba(255, 107, 53, 0.3);
+      --notes-bg: rgba(0, 0, 0, 0.9);
+      --font-family: 'Noto Sans KR', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --font-title: clamp(3rem, 6vw, 5rem);
+      --font-keyword: clamp(2.2rem, 4.5vw, 3.8rem);
+      --font-sub: clamp(1.1rem, 2.2vw, 1.8rem);
+      --font-notes: 1rem;
+      --slide-padding: clamp(2rem, 8vw, 8rem);
+      --keyword-gap: clamp(1rem, 2.5vh, 2rem);
+      --transition-duration: 0.4s;
+      --transition-easing: ease-in-out;
+    }
+
+    /* ===== Reset & Base ===== */
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-primary);
+    }
+
+    body {
+      font-family: var(--font-family);
+      color: var(--text-primary);
+    }
+
+    /* ===== Slide Layout ===== */
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: var(--slide-padding);
+      background: var(--bg-primary);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--transition-duration) var(--transition-easing),
+                  background var(--transition-duration) var(--transition-easing);
+    }
+
+    .slide.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* ===== Slide Content ===== */
+    .slide-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--keyword-gap);
+      text-align: center;
+      width: 100%;
+      max-width: 900px;
+    }
+
+    .slide-label {
+      font-size: clamp(0.75rem, 1.2vw, 1rem);
+      font-weight: 400;
+      color: var(--text-muted);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+
+    .keywords {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--keyword-gap);
+    }
+
+    .keyword {
+      font-size: var(--font-sub);
+      font-weight: 400;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .keyword--primary {
+      font-size: var(--font-keyword);
+      font-weight: 900;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .keyword--xl {
+      font-size: clamp(4rem, 9vw, 7.5rem);
+      font-weight: 900;
+      color: var(--accent);
+      text-shadow: 0 0 60px var(--accent-glow);
+      line-height: 1;
+    }
+
+    .keyword--accent {
+      color: var(--accent);
+    }
+
+    .keyword--arrow .arrow {
+      color: var(--accent);
+      margin: 0 0.3em;
+    }
+
+    .divider {
+      width: 30%;
+      height: 1px;
+      background: rgba(255, 107, 53, 0.5);
+      margin: 0.5rem 0;
+    }
+
+    /* ===== Image Placeholder ===== */
+    .image-placeholder {
+      width: clamp(160px, 25vw, 280px);
+      height: clamp(100px, 16vw, 180px);
+      border: 2px dashed rgba(255, 107, 53, 0.4);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      color: rgba(255, 107, 53, 0.6);
+      font-size: 0.85rem;
+      background: rgba(255, 107, 53, 0.05);
+      margin: 0.5rem 0;
+    }
+
+    .image-placeholder .placeholder-icon {
+      font-size: 2rem;
+      opacity: 0.7;
+    }
+
+    .image-placeholder .placeholder-label {
+      font-size: 0.8rem;
+      text-align: center;
+      line-height: 1.4;
+      padding: 0 0.5rem;
+    }
+
+    /* ===== Tone Variants ===== */
+    .slide[data-tone="dark"] {
+      background: var(--bg-dark);
+    }
+
+    .slide[data-tone="dark"] .keyword {
+      color: var(--text-muted);
+    }
+
+    .slide[data-tone="dark"] .keyword--primary {
+      color: var(--text-secondary);
+    }
+
+    .slide[data-tone="transition"] .keyword--primary {
+      color: var(--accent);
+      text-shadow: 0 0 40px var(--accent-glow);
+    }
+
+    .slide[data-tone="bright"] .keyword--primary {
+      color: var(--accent);
+    }
+
+    /* ===== Slide 1: Title specific ===== */
+    .slide-title-main {
+      font-size: var(--font-title);
+      font-weight: 900;
+      color: var(--text-primary);
+      line-height: 1.1;
+    }
+
+    .slide-title-sub {
+      font-size: clamp(1.4rem, 3vw, 2.4rem);
+      font-weight: 400;
+      color: var(--text-secondary);
+    }
+
+    .slide-title-name {
+      font-size: clamp(1rem, 2vw, 1.6rem);
+      font-weight: 400;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+    }
+
+    /* ===== Progress Bar ===== */
+    .progress-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.08);
+      z-index: 100;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.3s ease;
+    }
+
+    /* ===== Slide Counter ===== */
+    .slide-counter {
+      position: fixed;
+      bottom: 12px;
+      right: 16px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-family: var(--font-family);
+      z-index: 100;
+      letter-spacing: 0.1em;
+    }
+
+    /* ===== Notes Overlay ===== */
+    .notes-overlay {
+      position: fixed;
+      bottom: 3px;
+      left: 0;
+      right: 0;
+      max-height: 30vh;
+      padding: 1.2rem 2rem 1.5rem;
+      background: var(--notes-bg);
+      color: var(--text-secondary);
+      font-size: var(--font-notes);
+      z-index: 200;
+      border-top: 2px solid var(--accent);
+      overflow-y: auto;
+      line-height: 1.6;
+    }
+
+    .notes-header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .notes-label {
+      font-size: 0.7rem;
+      color: var(--accent);
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .notes-time {
+      font-size: 0.75rem;
+      color: var(--accent);
+      font-weight: 700;
+      margin-left: auto;
+    }
+
+    .notes-text {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      line-height: 1.7;
+    }
+
+    /* ===== Keyboard Hint ===== */
+    .key-hint {
+      position: fixed;
+      bottom: 12px;
+      left: 16px;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-family: var(--font-family);
+      z-index: 100;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .key-hint.visible {
+      opacity: 1;
+    }
+
+    .key-hint kbd {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 3px;
+      padding: 1px 5px;
+      font-family: inherit;
+      font-size: 0.65rem;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== Slide 1: Title ===== -->
+  <section class="slide active" data-tone="neutral" data-time="15" aria-label="타이틀 슬라이드">
+    <div class="slide-content">
+      <div class="image-placeholder">
+        <div class="placeholder-icon">📷</div>
+        <div class="placeholder-label">발표자 사진 또는<br>HOC 로고/이미지</div>
+      </div>
+      <p class="slide-title-main">HOC 34기 회고</p>
+      <p class="slide-title-sub">방향성을 찾아서</p>
+      <p class="slide-title-name">노아</p>
+    </div>
+    <div class="notes" hidden>
+      <p>안녕하세요, 6년차 개발자 노아입니다. 오늘은 HOC 34기에서의 여정을 나누겠습니다.</p>
+      <span class="time-guide">15초</span>
+    </div>
+  </section>
+
+  <!-- ===== Slide 2: 6년의 개발만 하기 병 ===== -->
+  <section class="slide" data-tone="dark" data-time="40" aria-label="6년의 개발만 하기 병">
+    <div class="slide-content">
+      <div class="keywords">
+        <p class="keyword--primary">"만들기만 했다"</p>
+        <p class="keyword">6년 &middot; 개발만 하기 병</p>
+      </div>
+    </div>
+    <div class="notes" hidden>
+      <p>6년간 "나만의 서비스를 만들겠다"는 꿈이 있었습니다. 하지만 만들기만 했지, 팔 생각은 안 했습니다. 2025년이 되어서야 "어떻게 팔지?"를 고민하기 시작했습니다.</p>
+      <span class="time-guide">40초</span>
+    </div>
+  </section>
+
+  <!-- ===== Slide 3: 조급함의 늪 ===== -->
+  <section class="slide" data-tone="dark" data-time="35" aria-label="조급함의 늪">
+    <div class="slide-content">
+      <div class="keywords">
+        <p class="keyword--primary">"남들은 되는데,<br>왜 나는?"</p>
+        <p class="keyword">강의 ≠ 실행</p>
+      </div>
+    </div>
+    <div class="notes" hidden>
+      <p>다양한 강의를 들었지만, 들을수록 조급해졌습니다. "남들은 금방 성과를 내는데 나는 왜 안 되지?" 실행은 안 하면서 남과 비교만 하는 악순환.</p>
+      <span class="time-guide">35초</span>
+    </div>
+  </section>
+
+  <!-- ===== Slide 4: HOC에서 원한 단 하나 ===== -->
+  <section class="slide" data-tone="transition" data-time="50" aria-label="HOC에서 원한 단 하나">
+    <div class="slide-content">
+      <div class="keywords">
+        <p class="keyword--xl">방향성</p>
+        <p class="keyword">꾸준히 하기 = 유일한 무기</p>
+      </div>
+    </div>
+    <div class="notes" hidden>
+      <p>팀원이자 여자친구 마야의 추천으로 HOC 마지막 기수에 지원. 원했던 건 딱 하나, "방향성". 제 유일한 장점은 "그냥 꾸준히 하기"입니다. 좋은 날도, 아픈 날도 그냥 합니다.</p>
+      <span class="time-guide">50초</span>
+    </div>
+  </section>
+
+  <!-- ===== Slide 5: 첫 주에 찾은 답 ===== -->
+  <section class="slide" data-tone="bright" data-time="60" aria-label="첫 주에 찾은 답">
+    <div class="slide-content">
+      <div class="keywords">
+        <p class="keyword--primary">"타겟을 뾰족하게,<br>다양하게 시도"</p>
+        <div class="divider"></div>
+        <p class="keyword keyword--accent">연구 = 사업</p>
+        <p class="keyword">첫 실험 ≠ 성공</p>
+      </div>
+    </div>
+    <div class="notes" hidden>
+      <p>첫 주 만에 방향성을 찾았습니다. 연구자의 마인드셋으로 생각하니 조급함이 해소됐습니다. 연구자는 첫 실험에 성공을 기대하지 않습니다. 콘텐츠도, 사업도 마찬가지. 팀에서 '아이디어 불패의 법칙'으로 프리토타이핑 접근. 3년간 100개 마이크로서비스 목표.</p>
+      <span class="time-guide">60초</span>
+    </div>
+  </section>
+
+  <!-- ===== Slide 6: 그 이후의 여정 ===== -->
+  <section class="slide" data-tone="bright" data-time="45" aria-label="그 이후의 여정">
+    <div class="slide-content">
+      <div class="image-placeholder">
+        <div class="placeholder-icon">📷</div>
+        <div class="placeholder-label">oh-my-agents 스크린샷<br>또는 서비스 이미지</div>
+      </div>
+      <div class="keywords">
+        <p class="keyword--primary keyword--arrow">
+          핀튠 <span class="arrow">→</span> oh&#8209;my&#8209;agents
+        </p>
+        <p class="keyword">콘텐츠 실험 &middot; 전환 10명 달성</p>
+      </div>
+    </div>
+    <div class="notes" hidden>
+      <p>핀튠에서 oh-my-agents로 과감하게 아이템을 전환했습니다. 다양한 포맷으로 콘텐츠 실험을 했습니다. 메시지 명확성이 부족하다는 것도 깨달았습니다. 정량 목표였던 서비스 전환 10명을 달성했습니다.</p>
+      <span class="time-guide">45초</span>
+    </div>
+  </section>
+
+  <!-- ===== Slide 7: 마무리 ===== -->
+  <section class="slide" data-tone="bright" data-time="25" aria-label="마무리">
+    <div class="slide-content">
+      <div class="keywords">
+        <p class="keyword--primary">"결국 해내는 사람들"</p>
+        <p class="keyword">방향성 + 꾸준함</p>
+      </div>
+    </div>
+    <div class="notes" hidden>
+      <p>HOC 34기 마지막 기수, 함께해서 정말 감사합니다. 방향성을 찾았으니, "결국 해내는 사람들"처럼 결국 해낼 겁니다. 감사합니다.</p>
+      <span class="time-guide">25초</span>
+    </div>
+  </section>
+
+  <!-- ===== Progress Bar ===== -->
+  <div class="progress-bar" role="progressbar" aria-label="발표 진행률">
+    <div class="progress-fill"></div>
+  </div>
+
+  <!-- ===== Slide Counter ===== -->
+  <div class="slide-counter" aria-live="polite">1 / 7</div>
+
+  <!-- ===== Keyboard Hint ===== -->
+  <div class="key-hint visible">
+    <kbd>←</kbd> <kbd>→</kbd> 이동 &nbsp;&nbsp; <kbd>N</kbd> 발표자 노트 &nbsp;&nbsp; <kbd>F</kbd> 전체화면
+  </div>
+
+  <!-- ===== Notes Overlay ===== -->
+  <div class="notes-overlay" hidden role="complementary" aria-label="발표자 노트">
+    <div class="notes-header">
+      <span class="notes-label">발표자 노트</span>
+      <span class="notes-time"></span>
+    </div>
+    <p class="notes-text"></p>
+  </div>
+
+  <script>
+  (function() {
+    'use strict';
+
+    /* ===== SlideEngine ===== */
+    const SlideEngine = {
+      current: 0,
+      slides: null,
+      total: 0,
+
+      init() {
+        this.slides = document.querySelectorAll('.slide');
+        this.total = this.slides.length;
+      },
+
+      goTo(index) {
+        if (index < 0 || index >= this.total || index === this.current) return;
+        this.slides[this.current].classList.remove('active');
+        this.current = index;
+        this.slides[this.current].classList.add('active');
+        PresenterMode.update(this.current);
+        ProgressBar.update(this.current, this.total);
+        Counter.update(this.current, this.total);
+        KeyHint.hide();
+      },
+
+      next() { this.goTo(this.current + 1); },
+      prev() { this.goTo(this.current - 1); }
+    };
+
+    /* ===== NavigationController ===== */
+    const NavigationController = {
+      init() {
+        document.addEventListener('keydown', this.handleKeydown.bind(this));
+        document.addEventListener('click', this.handleClick.bind(this));
+      },
+
+      handleKeydown(e) {
+        if (e.target.closest('.notes-overlay')) return;
+        switch (e.key) {
+          case 'ArrowRight':
+          case ' ':
+            e.preventDefault();
+            SlideEngine.next();
+            break;
+          case 'ArrowLeft':
+            e.preventDefault();
+            SlideEngine.prev();
+            break;
+          case 'n':
+          case 'N':
+            PresenterMode.toggle();
+            break;
+          case 'f':
+          case 'F':
+            Fullscreen.toggle();
+            break;
+          case 'Escape':
+            if (PresenterMode.visible) PresenterMode.toggle();
+            break;
+        }
+      },
+
+      handleClick(e) {
+        if (e.target.closest('.notes-overlay')) return;
+        if (e.target.closest('.key-hint')) return;
+        SlideEngine.next();
+      }
+    };
+
+    /* ===== PresenterMode ===== */
+    const PresenterMode = {
+      visible: false,
+      overlay: null,
+      textEl: null,
+      timeEl: null,
+
+      init() {
+        this.overlay = document.querySelector('.notes-overlay');
+        this.textEl = this.overlay.querySelector('.notes-text');
+        this.timeEl = this.overlay.querySelector('.notes-time');
+      },
+
+      toggle() {
+        this.visible = !this.visible;
+        this.overlay.hidden = !this.visible;
+        if (this.visible) this.update(SlideEngine.current);
+      },
+
+      update(slideIndex) {
+        if (!this.visible) return;
+        const slide = SlideEngine.slides[slideIndex];
+        const notes = slide.querySelector('.notes');
+        if (!notes) return;
+        const text = notes.querySelector('p');
+        const time = notes.querySelector('.time-guide');
+        if (text && this.textEl) this.textEl.textContent = text.textContent;
+        if (time && this.timeEl) this.timeEl.textContent = '⏱ ' + time.textContent;
+      }
+    };
+
+    /* ===== ProgressBar ===== */
+    const ProgressBar = {
+      fill: null,
+
+      init() {
+        this.fill = document.querySelector('.progress-fill');
+      },
+
+      update(current, total) {
+        if (!this.fill) return;
+        const pct = ((current + 1) / total) * 100;
+        this.fill.style.width = pct + '%';
+      }
+    };
+
+    /* ===== Counter ===== */
+    const Counter = {
+      el: null,
+
+      init() {
+        this.el = document.querySelector('.slide-counter');
+      },
+
+      update(current, total) {
+        if (this.el) this.el.textContent = (current + 1) + ' / ' + total;
+      }
+    };
+
+    /* ===== KeyHint ===== */
+    const KeyHint = {
+      el: null,
+      timer: null,
+
+      init() {
+        this.el = document.querySelector('.key-hint');
+        this.timer = setTimeout(() => {
+          if (this.el) this.el.classList.remove('visible');
+        }, 4000);
+      },
+
+      hide() {
+        if (this.el) this.el.classList.remove('visible');
+        if (this.timer) clearTimeout(this.timer);
+      }
+    };
+
+    /* ===== Fullscreen ===== */
+    const Fullscreen = {
+      toggle() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+    };
+
+    /* ===== Initialize ===== */
+    document.addEventListener('DOMContentLoaded', function() {
+      SlideEngine.init();
+      NavigationController.init();
+      PresenterMode.init();
+      ProgressBar.init();
+      Counter.init();
+      KeyHint.init();
+
+      ProgressBar.update(0, SlideEngine.total);
+      Counter.update(0, SlideEngine.total);
+    });
+
+  })();
+  </script>
+
+</body>
+</html>
