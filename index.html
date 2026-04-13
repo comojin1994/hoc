@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HOC 34기 회고 — 방향성을 찾은 이야기</title>
+<style>
+  :root {
+    --primary: #1a1a2e;
+    --accent: #e94560;
+    --bg: #ffffff;
+    --text: #333333;
+    --muted: #f5f5f5;
+    --light: #888888;
+    --border: #dddddd;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+    background: #1a1a1a;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+  }
+
+  #deck {
+    position: relative;
+    width: min(100vw, calc(100vh * 16 / 9));
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+    padding: 64px 80px;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    color: var(--text);
+  }
+  .slide.active { display: flex; }
+
+  /* ── Title Slide ── */
+  .slide--title {
+    background: var(--primary);
+    color: #fff;
+    align-items: flex-start;
+    gap: 20px;
+  }
+  .slide--title .tag {
+    font-size: 0.85rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .slide--title h1 {
+    font-size: 2.8rem;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+  .slide--title .sub {
+    font-size: 1.25rem;
+    opacity: 0.65;
+  }
+  .slide--title .author-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 40px;
+    padding-top: 28px;
+    border-top: 1px solid rgba(255,255,255,0.15);
+  }
+  .avatar-ph {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    border: 2px dashed rgba(255,255,255,0.4);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.65rem; color: rgba(255,255,255,0.4);
+    text-align: center; line-height: 1.2; flex-shrink: 0;
+  }
+  .author-info { font-size: 0.85rem; opacity: 0.7; }
+  .author-info strong { display: block; font-size: 1rem; opacity: 1; margin-bottom: 2px; }
+
+  /* ── Section header ── */
+  .sh {
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 32px;
+  }
+  .sh .bar {
+    width: 5px; height: 36px;
+    background: var(--accent); border-radius: 4px; flex-shrink: 0;
+  }
+  .sh h2 {
+    font-size: 1.85rem; color: var(--primary); font-weight: 800;
+  }
+
+  /* ── Layout ── */
+  .cols { display: grid; gap: 28px; flex: 1; }
+  .cols-2 { grid-template-columns: 1fr 1fr; }
+  .cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  /* ── Card ── */
+  .card {
+    background: var(--muted); border-radius: 12px;
+    padding: 24px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .card.dark { background: var(--primary); color: #fff; }
+  .card h3 { font-size: 1.2rem; font-weight: 700; color: var(--primary); }
+  .card.dark h3 { color: #fff; }
+  .card p, .card li { font-size: 1.05rem; line-height: 1.6; }
+
+  /* ── Bullet list ── */
+  .bl { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+  .bl li {
+    font-size: 1.1rem; line-height: 1.55;
+    padding-left: 22px; position: relative;
+  }
+  .bl li::before {
+    content: ''; position: absolute; left: 0; top: 0.5em;
+    width: 8px; height: 8px; background: var(--accent); border-radius: 50%;
+  }
+  .bl li strong { color: var(--primary); }
+
+  /* ── Quote ── */
+  .quote {
+    background: var(--muted);
+    border-left: 4px solid var(--accent);
+    padding: 24px 32px;
+    border-radius: 0 12px 12px 0;
+  }
+  .quote p {
+    font-size: 1.35rem; font-weight: 600;
+    color: var(--primary); line-height: 1.55;
+  }
+  .quote .src {
+    font-size: 0.9rem; color: var(--light);
+    margin-top: 10px; font-weight: 400;
+  }
+
+  /* ── Highlight ── */
+  .hi { color: var(--accent); font-weight: 700; }
+
+  /* ── Image placeholder ── */
+  .img-ph {
+    border: 2px dashed var(--border); border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 8px;
+    color: #aaa; font-size: 0.85rem; text-align: center;
+    padding: 16px; background: #fafafa; min-height: 180px;
+  }
+  .img-ph .ico { font-size: 2rem; opacity: 0.4; }
+  .img-ph .lbl { font-weight: 600; color: #999; }
+
+  /* ── Timeline ── */
+  .tl { display: flex; flex-direction: column; gap: 18px; }
+  .tl-item { display: flex; gap: 16px; align-items: flex-start; }
+  .tl-dot {
+    width: 12px; height: 12px; border-radius: 50%;
+    background: var(--accent); margin-top: 5px; flex-shrink: 0;
+  }
+  .tl-dot.muted { background: #ccc; }
+  .tl-content { flex: 1; }
+  .tl-content strong { display: block; font-size: 1.05rem; color: var(--primary); margin-bottom: 2px; }
+  .tl-content span { font-size: 0.92rem; color: var(--light); }
+
+  /* ── Summary grid ── */
+  .sum-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 24px; flex: 1; }
+  .sum-item {
+    background: var(--muted); border-radius: 12px;
+    padding: 28px 24px; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  .sum-item .num { font-size: 2.4rem; font-weight: 900; color: var(--accent); line-height: 1; }
+  .sum-item h3 { font-size: 1.05rem; color: var(--primary); font-weight: 700; }
+  .sum-item p { font-size: 0.88rem; color: #555; line-height: 1.5; }
+
+  /* ── Highlight box ── */
+  .hbox {
+    border-left: 4px solid var(--accent);
+    background: #fff5f7; padding: 16px 20px;
+    border-radius: 0 12px 12px 0;
+    font-size: 1.05rem; line-height: 1.6;
+  }
+
+  /* ── Closing ── */
+  .slide--closing {
+    background: var(--primary); color: #fff;
+    align-items: center; text-align: center; gap: 20px;
+  }
+  .slide--closing h2 { font-size: 2.6rem; font-weight: 900; color: #fff; }
+  .slide--closing p { font-size: 1.2rem; opacity: 0.65; }
+
+  /* ── Navigation ── */
+  #nav {
+    display: flex; align-items: center; justify-content: center;
+    gap: 28px; padding: 12px; background: rgba(0,0,0,0.6); width: 100%;
+  }
+  #nav button {
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.25);
+    color: #fff; padding: 7px 18px; border-radius: 999px;
+    cursor: pointer; font-size: 0.82rem; transition: background 0.15s;
+  }
+  #nav button:hover { background: rgba(255,255,255,0.28); }
+  #nav button:disabled { opacity: 0.3; cursor: default; }
+  #dots { display: flex; gap: 7px; }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: rgba(255,255,255,0.3); cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+  }
+  .dot.active { background: var(--accent); transform: scale(1.35); }
+  #cnt { color: rgba(255,255,255,0.5); font-size: 0.8rem; min-width: 55px; text-align: center; }
+</style>
+</head>
+<body>
+
+<div id="deck">
+
+  <!-- ═══ Slide 1: Title ═══ -->
+  <section class="slide slide--title active" data-slide="0">
+    <span class="tag">HOC 34기 회고</span>
+    <h1>방향성을 찾은 이야기</h1>
+    <p class="sub">6년의 여정, 그리고 첫 발걸음</p>
+    <div class="author-row">
+      <div class="avatar-ph">프로필<br/>사진</div>
+      <div class="author-info">
+        <strong>comojin (Noah)</strong>
+        HighOutputClub 34기 · 2025
+      </div>
+    </div>
+    <!-- 📷 필요 사진: 프로필 사진 (선택) -->
+  </section>
+
+  <!-- ═══ Slide 2: 배경 ═══ -->
+  <section class="slide" data-slide="1">
+    <div class="sh"><div class="bar"></div><h2>나만의 서비스를 만들겠다고 한지 6년</h2></div>
+    <div class="cols cols-2">
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <ul class="bl">
+          <li>창업을 시도하는 개발자의 <span class="hi">'개발만 하기 병'</span></li>
+          <li>2025년, 드디어 <strong>"어떻게 팔지?"</strong>를 고민하기 시작</li>
+          <li>유튜브·인프런 강의로 공부 — 하지만 자신감 대신 <span class="hi">조급한 마음</span>만 커져감</li>
+        </ul>
+        <div class="hbox">
+          "남들은 금방 되는것 같은데 왜 나는 안되지?"<br/>
+          "재능이 없는건가?" "포기해야하나?"
+        </div>
+      </div>
+      <div class="img-ph">
+        <span class="ico">🖼️</span>
+        <span class="lbl">사이드프로젝트 / 작업 환경 사진</span>
+        <span style="font-size:0.75rem;">(코딩 화면, 작업 공간 등)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Slide 3: HOC 지원 & 목표 ═══ -->
+  <section class="slide" data-slide="2">
+    <div class="sh"><div class="bar"></div><h2>HOC 34기, 마지막 기수에 지원하다</h2></div>
+    <div style="display:flex;flex-direction:column;gap:24px;flex:1;justify-content:center;">
+      <ul class="bl">
+        <li>팀원이자 여자친구 마야가 추천해준 <strong>HighOutputClub</strong></li>
+        <li>마지막 기수 모집 소식 → <span class="hi">바로 지원</span></li>
+        <li>얻고 싶었던 것은 단 한가지: <strong style="font-size:1.2rem;">'방향성'</strong></li>
+      </ul>
+      <div class="cols cols-2" style="gap:20px;">
+        <div class="card">
+          <h3>🎯 정성적 목표</h3>
+          <p><strong>방향성 찾기</strong></p>
+          <p style="font-size:0.92rem;color:var(--light);">"방향성만 찾으면 그냥 그대로 나아가는건 자신이 있다"</p>
+          <p style="font-size:0.95rem;">유일한 장점 = <span class="hi">그냥 꾸준히 하기</span></p>
+        </div>
+        <div class="card">
+          <h3>📊 정량적 목표</h3>
+          <p><strong>서비스 전환 10명</strong></p>
+          <p style="font-size:0.92rem;color:var(--light);">재테크 관리 도구 '핀튠'으로 활동</p>
+          <p style="font-size:0.95rem;">3년 안에 100개 마이크로 서비스 런칭<br/><span style="color:var(--light);">— '아이디어 불패의 법칙' 프리토타이핑</span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Slide 4: 방향성 발견 ═══ -->
+  <section class="slide" data-slide="3">
+    <div class="sh"><div class="bar"></div><h2>첫 주 만에 찾은 방향성</h2></div>
+    <div style="display:flex;flex-direction:column;gap:24px;flex:1;justify-content:center;">
+      <div class="quote">
+        <p>"타겟을 뾰족하게 잡고,<br/>그 타겟을 설득하기 위해 끊임없이<br/>다양한 방법으로 시도해 보는 것"</p>
+        <div class="src">— 연구와 비교해서 생각해보니 간단했다</div>
+      </div>
+      <div class="cols cols-2" style="gap:20px;">
+        <div class="card">
+          <h3>🔬 연구와의 비교</h3>
+          <p>어떤 연구도 첫 실험에 성공을 기대하지 않는다.<br/>콘텐츠 제작도 <span class="hi">동일하게 생각해야 했다.</span></p>
+        </div>
+        <div class="card dark">
+          <h3>💡 조급함의 원인</h3>
+          <p>"처음부터 터져야 잘하는 것"이라는 잘못된 생각<br/>→ 실험적 태도로 전환하니 <span style="color:var(--accent);">마음이 편해졌다</span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Slide 5: 방향성을 찾은 이후 ═══ -->
+  <section class="slide" data-slide="4">
+    <div class="sh"><div class="bar"></div><h2>방향성을 찾은 이후</h2></div>
+    <div class="cols cols-2">
+      <div class="tl">
+        <div class="tl-item">
+          <div class="tl-dot"></div>
+          <div class="tl-content">
+            <strong>정량적 목표 달성</strong>
+            <span>HOC 활동 첫 주 만에 서비스 전환 10명 달성</span>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-dot"></div>
+          <div class="tl-content">
+            <strong>아이템 전환</strong>
+            <span>핀튠 → <span class="hi">oh-my-agents</span> (제대로 몰입하고 싶은 아이템 발견)</span>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-dot"></div>
+          <div class="tl-content">
+            <strong>다양한 콘텐츠 실험</strong>
+            <span>지속 가능한 형태를 찾기 위한 포맷 탐색</span>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-dot"></div>
+          <div class="tl-content">
+            <strong>마음의 변화</strong>
+            <span>조급함 → <span class="hi">여유</span>. 메시지가 아직 불명확해도 괜찮다</span>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-dot muted"></div>
+          <div class="tl-content">
+            <strong style="color:var(--light);">다음 스텝</strong>
+            <span>멈춰서 새 아이템을 한 문장으로 정리하기</span>
+          </div>
+        </div>
+      </div>
+      <div class="img-ph" style="min-height:260px;">
+        <span class="ico">🖼️</span>
+        <span class="lbl">HOC 활동 / 콘텐츠 제작 사진</span>
+        <span style="font-size:0.75rem;">(HOC 활동 중 사진, 팀원 사진,<br/>콘텐츠 스크린샷 등)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Slide 6: 핵심 정리 ═══ -->
+  <section class="slide" data-slide="5">
+    <div class="sh"><div class="bar"></div><h2>핵심 정리</h2></div>
+    <div class="sum-grid">
+      <div class="sum-item">
+        <div class="num">01</div>
+        <h3>방향성이 무기다</h3>
+        <p>방향성이 있으면 꾸준함이 경쟁력이 된다.<br/>나아갈 길만 알면 된다.</p>
+      </div>
+      <div class="sum-item">
+        <div class="num">02</div>
+        <h3>실험처럼 접근하라</h3>
+        <p>첫 시도에 성공할 필요 없다.<br/>타겟을 뾰족하게, 시도는 다양하게.</p>
+      </div>
+      <div class="sum-item">
+        <div class="num">03</div>
+        <h3>조급함을 내려놓기</h3>
+        <p>연구도 첫 실험에 성공을 기대하지 않는다.<br/>콘텐츠도 마찬가지.</p>
+      </div>
+    </div>
+    <div class="hbox" style="margin-top:24px;">
+      <strong>HOC에서 얻은 것:</strong> '방향성'이라는 단 하나의 답. 그리고 조급하지 않은 마음.
+    </div>
+  </section>
+
+  <!-- ═══ Slide 7: Closing ═══ -->
+  <section class="slide slide--closing" data-slide="6">
+    <h2 style="color:var(--accent);">"결국 해내는 사람들"</h2>
+    <p style="font-size:1.4rem;opacity:0.85;margin-top:8px;">
+      이제 방향성을 찾았으니까,<br/>나도 결국 해낼 거다.
+    </p>
+    <p style="margin-top:40px;font-size:1rem;opacity:0.4;">HOC 34기 끝!</p>
+    <p style="font-size:0.85rem;opacity:0.3;margin-top:20px;">감사합니다</p>
+  </section>
+
+</div>
+
+<!-- Navigation -->
+<nav id="nav">
+  <button id="bp" disabled>← 이전</button>
+  <div id="dots"></div>
+  <button id="bn">다음 →</button>
+  <span id="cnt"></span>
+</nav>
+
+<script>
+(function(){
+  const S=document.querySelectorAll('.slide'), N=S.length;
+  const D=document.getElementById('dots');
+  const bp=document.getElementById('bp'), bn=document.getElementById('bn');
+  const cnt=document.getElementById('cnt');
+  let c=0;
+
+  S.forEach((_,i)=>{
+    const d=document.createElement('button');
+    d.className='dot'+(i===0?' active':'');
+    d.setAttribute('aria-label','슬라이드 '+(i+1));
+    d.addEventListener('click',()=>go(i));
+    D.appendChild(d);
+  });
+
+  function go(n){
+    if(n<0||n>=N)return;
+    S[c].classList.remove('active');
+    D.children[c].classList.remove('active');
+    c=n;
+    S[c].classList.add('active');
+    D.children[c].classList.add('active');
+    bp.disabled=c===0; bn.disabled=c===N-1;
+    cnt.textContent=(c+1)+' / '+N;
+  }
+
+  bp.addEventListener('click',()=>go(c-1));
+  bn.addEventListener('click',()=>go(c+1));
+
+  document.addEventListener('keydown',e=>{
+    if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();go(c+1);}
+    if(e.key==='ArrowLeft'){e.preventDefault();go(c-1);}
+    if(e.key==='Home')go(0);
+    if(e.key==='End')go(N-1);
+    if(e.key==='f'||e.key==='F11'){
+      e.preventDefault();
+      if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});
+      else document.exitFullscreen().catch(()=>{});
+    }
+  });
+
+  go(0);
+})();
+</script>
+
+</body>
+</html>
